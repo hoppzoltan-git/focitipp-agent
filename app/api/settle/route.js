@@ -1,4 +1,4 @@
-import { settleStep, archiveDay, TRACK } from '../../../lib/learning';
+import { settleStep, archiveDay, manualResults, TRACK } from '../../../lib/learning';
 import { readBlobJson } from '../../../lib/blobdata';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +7,7 @@ export const maxDuration = 60;
 // Tanulási kör (?key=<DATA_KEY>):
 //   step=1                      – a lejátszott meccsek eredményeinek lekérése (legfeljebb 8 kérés), összesítés frissítése
 //   archive=blob|repo&day=NAP   – egy meglévő current dokumentum utólagos archiválása (pl. visszamenőleges kiértékeléshez)
+//   manual=id:2-1,id2:0-0&day=NAP – kézi végeredmény régi meccsekhez
 //   (semmi)                     – az utolsó összesítés (találati arányok, kalibráció, saját adatbázis)
 export async function GET(req) {
   const u = new URL(req.url);
@@ -21,6 +22,11 @@ export async function GET(req) {
         : await readBlobJson('data/current.json');
       if (!cur?.matches) return Response.json({ error: 'Nincs archiválható current dokumentum.' }, { status: 404 });
       return Response.json({ ok: true, ...(await archiveDay(cur, day)) });
+    }
+    if (u.searchParams.get('manual')) {
+      const day = u.searchParams.get('day') || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
+      return Response.json(await manualResults(day, u.searchParams.get('manual')));
     }
     if (u.searchParams.get('step')) {
       const out = await settleStep();
