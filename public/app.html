@@ -159,6 +159,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;font-size:13p
   <section class="rec" id="rec" hidden aria-label="Ajánlott szelvények">
     <div id="recList"></div>
   </section>
+  <section class="trk" id="paper" aria-label="Tesztüzem" hidden>
+    <h2>Tesztüzem – képzeletbeli számla</h2>
+    <p class="ph" id="paperSub"></p>
+    <div id="paperBody"></div>
+  </section>
   <section class="trk" id="trk" aria-label="Eddigi teljesítmény">
     <h2>Eddigi teljesítmény</h2>
     <p class="ph">Minden tippet utólag ellenőrzünk a valós eredménnyel. A napi frissítés ebből tanul: ahol túl optimista volt, ott óvatosabban becsül.</p>
@@ -311,11 +316,35 @@ function renderTrack(t){
   if(t.recentBets&&t.recentBets.length)h+=`<h3>Legutóbbi kiértékelt tippek</h3><div class="tw"><table class="tt"><tbody>${t.recentBets.slice(0,12).map(r=>`<tr><td>${esc(r.day)}</td><td>${esc(r.match)}</td><td>${esc(r.pick||'')}</td><td class="n ${r.out==='won'?'ok':r.out==='lost'?'bad':''}">${r.out==='won'?'✓ nyert':r.out==='lost'?'✗ vesztett':'visszajár'}</td></tr>`).join('')}</tbody></table></div>`;
   b.innerHTML=h;
 }
+
+const ft=(x)=>(x<0?'−':'')+Math.abs(Math.round(x)).toLocaleString('hu-HU')+' Ft';
+function sparkline(curve,start){
+  if(!curve||!curve.length)return '';
+  const pts=[{balance:start},...curve],W=600,H=120,P=8;
+  const vals=pts.map(p=>p.balance),mn=Math.min(...vals,start),mx=Math.max(...vals,start),rng=(mx-mn)||1;
+  const x=i=>P+i*(W-2*P)/Math.max(1,pts.length-1),y=v=>H-P-(v-mn)*(H-2*P)/rng;
+  const d=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.balance).toFixed(1)}`).join('');
+  const last=vals[vals.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px;margin-top:10px" role="img" aria-label="Egyenleg alakulása"><line x1="${P}" x2="${W-P}" y1="${y(start)}" y2="${y(start)}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="${last>=start?'#1d7a3e':'#b3261e'}" stroke-width="2.5"/></svg>`;
+}
+function renderPaper(p){
+  if(!p)return;
+  $('paper').hidden=false;
+  $('paperSub').textContent=`Indulás: ${p.start}, kezdő egyenleg ${ft(p.bankroll)}. Minden napi ajánlott szelvényt és erős fő tippet virtuálisan megteszünk (10-es szorzó: ${ft(p.stakes['10-es szorzó'])}, biztonságos: ${ft(p.stakes['kisebb kockázat'])}, max. nyereség: ${ft(p.stakes['max. nyereség'])}, egyes tipp: ${ft(p.singleStake)}). A teszt ${p.end}-ig tart, 2027-től indul az éles játék.`;
+  let h=`<div class="tk"><div><b class="${p.profit>=0?'ok':'bad'}">${ft(p.balance)}</b><span>egyenleg</span></div><div><b class="${p.profit>=0?'ok':'bad'}">${p.profit>=0?'+':''}${ft(p.profit)}</b><span>nyereség / veszteség</span></div><div><b>${roiTxt(p.roi)}</b><span>megtérülés a tétekre</span></div><div><b>${ft(p.staked)}</b><span>lezárt tétek összesen</span></div><div><b>${ft(p.openStake)}</b><span>függő tétek</span></div></div>`;
+  h+=sparkline(p.curve,p.bankroll);
+  const ks=Object.entries(p.kinds||{});
+  if(ks.length)h+=`<h3>Fogadástípusonként</h3><div class="tw"><table class="tt"><thead><tr><th>Típus</th><th class="n">lezárt</th><th class="n">nyert</th><th class="n">függő</th><th class="n">eredmény</th><th class="n">megtérülés</th></tr></thead><tbody>${ks.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${v.won}</td><td class="n">${v.open}</td><td class="n ${v.profit>=0?'ok':'bad'}">${v.profit>=0?'+':''}${ft(v.profit)}</td><td class="n">${roiTxt(v.roi)}</td></tr>`).join('')}</tbody></table></div>`;
+  const row=b=>`<tr><td>${esc(b.day)}</td><td>${esc(b.kind)}</td><td>${esc(b.legs)}</td><td class="n">${esc(Number(b.odds).toFixed(2))}</td><td class="n">${ft(b.stake)}</td><td class="n ${b.state==='won'?'ok':b.state==='lost'?'bad':''}">${b.state==='won'?'+'+ft(b.payout-b.stake):b.state==='lost'?ft(-b.stake):b.state==='void'?'visszajár':'függőben'}</td></tr>`;
+  if(p.openBets&&p.openBets.length)h+=`<h3>Függő fogadások</h3><div class="tw"><table class="tt"><tbody>${p.openBets.map(row).join('')}</tbody></table></div>`;
+  if(p.recent&&p.recent.length)h+=`<h3>Legutóbbi lezárt fogadások</h3><div class="tw"><table class="tt"><tbody>${p.recent.map(row).join('')}</tbody></table></div>`;
+  $('paperBody').innerHTML=h;
+}
 async function getJson(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return r.json()}
 async function load(){
   try{
     let c=null,s=null;
-    try{const r=await fetch('/api/site-data',{cache:'no-store'});if(r.ok){const j=await r.json();c=j.current;s=j.stats;try{renderTrack(j.track)}catch(e){}}}catch(e){}
+    try{const r=await fetch('/api/site-data',{cache:'no-store'});if(r.ok){const j=await r.json();c=j.current;s=j.stats;try{renderTrack(j.track)}catch(e){}try{renderPaper(j.track&&j.track.paper)}catch(e){}}}catch(e){}
     if(!c||!s){const [c2,s2]=await Promise.all([getJson('/data/current.json'),getJson('/data/stats.json')]);c=c||c2;s=s||s2}
     // a frissebbet használjuk
     if(s)stats=s;data=c;render();renderSlip()}

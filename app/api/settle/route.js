@@ -1,4 +1,4 @@
-import { settleStep, archiveDay, manualResults, TRACK } from '../../../lib/learning';
+import { settleStep, archiveDay, manualResults, addSlip, TRACK } from '../../../lib/learning';
 import { readBlobJson } from '../../../lib/blobdata';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +29,11 @@ export async function GET(req) {
       const [d, ledger] = await Promise.all([readBlobJson(`history/days/${show}.json`), readBlobJson('history/ledger.json')]);
       if (!d) return Response.json({ error: 'Nincs ilyen archivált nap.' }, { status: 404 });
       return Response.json({ ...d, results: Object.fromEntries(d.matches.filter((m) => m.fixtureId && ledger?.results?.[m.fixtureId]).map((m) => [m.id, ledger.results[m.fixtureId]])) });
+    }
+    if (u.searchParams.get('addslip')) {
+      const day = u.searchParams.get('addslip');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
+      return Response.json(await addSlip(day, JSON.parse(u.searchParams.get('slip') || '{}')));
     }
     if (u.searchParams.get('manual')) {
       const day = u.searchParams.get('day') || '';
