@@ -327,7 +327,7 @@ function sparkline(curve,start){
   const last=vals[vals.length-1];
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px;margin-top:10px" role="img" aria-label="Egyenleg alakulása"><line x1="${P}" x2="${W-P}" y1="${y(start)}" y2="${y(start)}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="${last>=start?'#1d7a3e':'#b3261e'}" stroke-width="2.5"/></svg>`;
 }
-function renderPaper(p){
+function renderPaper(p,tok){
   if(!p)return;
   $('paper').hidden=false;
   $('paperSub').textContent=`Indulás: ${p.start}, kezdő egyenleg ${ft(p.bankroll)}. Minden napi ajánlott szelvényt és erős fő tippet virtuálisan megteszünk (10-es szorzó: ${ft(p.stakes['10-es szorzó'])}, biztonságos: ${ft(p.stakes['kisebb kockázat'])}, max. nyereség: ${ft(p.stakes['max. nyereség'])}, egyes tipp: ${ft(p.singleStake)}). A teszt ${p.end}-ig tart, 2027-től indul az éles játék.`;
@@ -338,13 +338,14 @@ function renderPaper(p){
   const row=b=>`<tr><td>${esc(b.day)}</td><td>${esc(b.kind)}</td><td>${esc(b.legs)}</td><td class="n">${esc(Number(b.odds).toFixed(2))}</td><td class="n">${ft(b.stake)}</td><td class="n ${b.state==='won'?'ok':b.state==='lost'?'bad':''}">${b.state==='won'?'+'+ft(b.payout-b.stake):b.state==='lost'?ft(-b.stake):b.state==='void'?'visszajár':'függőben'}</td></tr>`;
   if(p.openBets&&p.openBets.length)h+=`<h3>Függő fogadások</h3><div class="tw"><table class="tt"><tbody>${p.openBets.map(row).join('')}</tbody></table></div>`;
   if(p.recent&&p.recent.length)h+=`<h3>Legutóbbi lezárt fogadások</h3><div class="tw"><table class="tt"><tbody>${p.recent.map(row).join('')}</tbody></table></div>`;
+  if(tok){const base=location.origin+'/api/export?t='+tok;h+=`<h3>Táblázat</h3><p class="ph">Minden virtuális fogadás egy táblázatban (nap, típus, meccsek, tippek, odds, tét, eredmény, egyenleg).</p><p><a class="go linkbtn" href="${esc(base)}&format=excel">Letöltés Excelhez (.csv)</a></p><p class="ph">Élő Google-táblázat: hozz létre egy új táblázatot a saját Google-fiókodban, és az A1 cellába írd be:<br><code style="user-select:all;word-break:break-all">=IMPORTDATA("${esc(base)}&format=csv")</code><br>A Google kb. óránként magától frissíti. A link csak olvasásra jó, de ne oszd meg mással.</p>`}
   $('paperBody').innerHTML=h;
 }
 async function getJson(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return null;return r.json()}
 async function load(){
   try{
     let c=null,s=null;
-    try{const r=await fetch('/api/site-data',{cache:'no-store'});if(r.ok){const j=await r.json();c=j.current;s=j.stats;try{renderTrack(j.track)}catch(e){}try{renderPaper(j.track&&j.track.paper)}catch(e){}}}catch(e){}
+    try{const r=await fetch('/api/site-data',{cache:'no-store'});if(r.ok){const j=await r.json();c=j.current;s=j.stats;try{renderTrack(j.track)}catch(e){}try{renderPaper(j.track&&j.track.paper,j.exportToken)}catch(e){}}}catch(e){}
     if(!c||!s){const [c2,s2]=await Promise.all([getJson('/data/current.json'),getJson('/data/stats.json')]);c=c||c2;s=s||s2}
     // a frissebbet használjuk
     if(s)stats=s;data=c;render();renderSlip()}
