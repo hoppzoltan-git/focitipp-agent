@@ -286,7 +286,7 @@ function renderSlip(){
     $('hit'+k).textContent=pr?Math.round(pr*100)+'%':'–';
     $('imp'+k).textContent=Math.round(100/tot)+'%';
     $('ev'+k).textContent=pr?(pr*tot>1?`Becsült várható érték: +${((pr*tot-1)*100).toFixed(0)}%.`:`Becsült várható érték: ${((pr*tot-1)*100).toFixed(0)}%.`):'';
-    const st=$('stake'+k);st.value=ls.get('stake'+k)||'';
+    const st=$('stake'+k);const saved=ls.get('stake'+k);st.value=(saved!==null&&saved!==undefined&&saved!=='')?saved:(s.stake?String(s.stake):'');
     const upd=()=>{const v=+st.value||0;ls.set('stake'+k,st.value);$('pay'+k).textContent=v>0?Math.round(v*tot).toLocaleString('hu-HU')+' Ft':'–'};
     st.oninput=upd;upd();
   });
