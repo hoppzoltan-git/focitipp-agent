@@ -23,6 +23,13 @@ export async function GET(req) {
       if (!cur?.matches) return Response.json({ error: 'Nincs archiválható current dokumentum.' }, { status: 404 });
       return Response.json({ ok: true, ...(await archiveDay(cur, day)) });
     }
+    const show = u.searchParams.get('show');
+    if (show) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(show)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
+      const [d, ledger] = await Promise.all([readBlobJson(`history/days/${show}.json`), readBlobJson('history/ledger.json')]);
+      if (!d) return Response.json({ error: 'Nincs ilyen archivált nap.' }, { status: 404 });
+      return Response.json({ ...d, results: Object.fromEntries(d.matches.filter((m) => m.fixtureId && ledger?.results?.[m.fixtureId]).map((m) => [m.id, ledger.results[m.fixtureId]])) });
+    }
     if (u.searchParams.get('manual')) {
       const day = u.searchParams.get('day') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
