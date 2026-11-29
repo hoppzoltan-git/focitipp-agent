@@ -1,4 +1,4 @@
-import { settleStep, archiveDay, manualResults, addSlip, TRACK } from '../../../lib/learning';
+import { settleStep, extraStep, archiveDay, manualResults, addSlip, TRACK } from '../../../lib/learning';
 import { readBlobJson } from '../../../lib/blobdata';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +8,7 @@ export const maxDuration = 60;
 //   step=1                      – a lejátszott meccsek eredményeinek lekérése (legfeljebb 8 kérés), összesítés frissítése
 //   archive=blob|repo&day=NAP   – egy meglévő current dokumentum utólagos archiválása (pl. visszamenőleges kiértékeléshez)
 //   manual=id:2-1,id2:0-0&day=NAP – kézi végeredmény régi meccsekhez
+//   extra=1                     – csak statisztika: Serie A / Bundesliga / Ligue 1 tegnapi meccsei a saját adatbázisba
 //   (semmi)                     – az utolsó összesítés (találati arányok, kalibráció, saját adatbázis)
 export async function GET(req) {
   const u = new URL(req.url);
@@ -39,6 +40,10 @@ export async function GET(req) {
       const day = u.searchParams.get('day') || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
       return Response.json(await manualResults(day, u.searchParams.get('manual')));
+    }
+    if (u.searchParams.get('extra')) {
+      const out = await extraStep();
+      return Response.json({ ...out, nextCallAfterSeconds: out.done ? 0 : 65 });
     }
     if (u.searchParams.get('step')) {
       const out = await settleStep();
