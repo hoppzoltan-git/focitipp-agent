@@ -1,4 +1,4 @@
-import { settleStep, extraStep, archiveDay, manualResults, addSlip, TRACK } from '../../../lib/learning';
+import { settleStep, espnSettleStep, espnExtraStep, apiAlive, extraStep, archiveDay, manualResults, addSlip, TRACK } from '../../../lib/learning';
 import { readBlobJson } from '../../../lib/blobdata';
 
 export const dynamic = 'force-dynamic';
@@ -41,12 +41,20 @@ export async function GET(req) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Response.json({ error: 'Hibás nap.' }, { status: 400 });
       return Response.json(await manualResults(day, u.searchParams.get('manual')));
     }
+    if (u.searchParams.get('espn')) {
+      const out = await espnSettleStep();
+      return Response.json({ ...out, nextCallAfterSeconds: out.done ? 0 : 5 });
+    }
     if (u.searchParams.get('extra')) {
-      const out = await extraStep();
+      const alive = await apiAlive();
+      const out = alive.ok ? await extraStep() : await espnExtraStep();
       return Response.json({ ...out, nextCallAfterSeconds: out.done ? 0 : 65 });
     }
     if (u.searchParams.get('step')) {
-      const out = await settleStep();
+      // előbb API-Football (ha él), utána a még függő meccsekre az ESPN-tartalék
+      const api = await settleStep();
+      const esp = await espnSettleStep();
+      const out = { ...esp, done: api.done && esp.done, apiDown: api.apiDown || null, apiFetched: api.fetched, errors: [...(api.errors || []), ...(esp.errors || [])] };
       return Response.json({ ...out, nextCallAfterSeconds: out.done ? 0 : 65 });
     }
     return Response.json((await readBlobJson(TRACK)) || { error: 'Még nincs összesítés.' });
