@@ -1,4 +1,4 @@
-import { loadAll, paperAccount, exportToken } from '../../../lib/learning';
+import { loadAll, paperAccount, exportToken, PAPER, LIVE, activePeriod, latestTips } from '../../../lib/learning';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,13 +17,16 @@ export async function GET(req) {
   const fmt = u.searchParams.get('format') === 'csv' ? 'csv' : 'excel';
   if (!process.env.DATA_KEY || u.searchParams.get('t') !== exportToken()) return new Response('Nincs jogosultság.', { status: 401 });
   const { ledger, days } = await loadAll();
-  const p = paperAccount(ledger, days);
+  const per = u.searchParams.get('period');
+  const P = per === 'test' ? PAPER : per === '2027' ? LIVE : activePeriod();
+  const p = paperAccount(ledger, days, latestTips(days), P);
   const bets = [...p.bets].sort((a, b) => (a.kickoff || a.day).localeCompare(b.kickoff || b.day));
   const sep = fmt === 'csv' ? ',' : ';';
   const dec = (x, d = 2) => (x === null || x === undefined || x === '' ? '' : Number(x).toFixed(d).replace('.', ','));
   const cell = (v) => { const t = String(v ?? ''); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const rows = [['#', 'Kezdés', 'Típus', 'Meccs', 'Tipp', 'Odds', 'Eredmény', 'Tét (Ft)', 'Állapot', 'Nyereség (Ft)', 'Egyenleg (Ft)']];
   let bal = p.bankroll, n = 0;
+  rows.push(['', '', p.name, '', '', '', '', '', '', '', '']);
   rows.push(['', '', 'Kezdő egyenleg', '', '', '', '', '', '', '', p.bankroll]);
   for (const b of bets) {
     n++;
@@ -42,6 +45,6 @@ export async function GET(req) {
   rows.push(['', '', '', '', '', '', '', p.staked, p.openStake, p.profit, p.balance]);
   const body = rows.map((r) => r.map(cell).join(sep)).join('\r\n');
   const headers = { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' };
-  if (fmt === 'excel') headers['content-disposition'] = `attachment; filename="focitipp-tesztszamla-${new Date().toISOString().slice(0, 10)}.csv"`;
+  if (fmt === 'excel') headers['content-disposition'] = `attachment; filename="focitipp-${P.id}-szamla-${new Date().toISOString().slice(0, 10)}.csv"`;
   return new Response((fmt === 'excel' ? '﻿' : '') + body, { headers });
 }
