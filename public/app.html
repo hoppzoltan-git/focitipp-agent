@@ -241,7 +241,7 @@ function detail(i,keep){
      <div><span>Vendég (2)</span><b class="num">${esc(p.a)}%</b><span>fair odds ${fair(p.a)}</span></div>
    </div>
    <div class="ph">Esélyek forrása: ${esc(m.probSource||'statisztikai modell')}${m.market?' · Piac: '+esc(m.market):''}</div>
-   <div class="tip"><span class="chip c${t.conf||0}">${CONF[t.conf||0]} bizalom</span><b>${esc(t.pick||'Nincs tipp')}</b><p>${esc(t.reason||'')}</p></div>
+   <div class="tip"><span class="chip c${t.conf||0}">${CONF[t.conf||0]} bizalom</span><b>${esc(t.pick||'Nincs tipp')}</b>${+t.stake>0?`<span class="tag">ajánlott tét: ${(+t.stake).toLocaleString('hu-HU')} Ft${t.bet&&t.bet.odds?` @ ${Number(t.bet.odds).toFixed(2)}`:''}</span>`:''}<p>${esc(t.reason||'')}</p></div>
    <div class="sec"><h4>Hírek és forma</h4><ul class="news">${(m.news||[]).map(n=>`<li>${esc(n)}</li>`).join('')||'<li>Nincs friss hír.</li>'}</ul></div>
    ${(m.players||[]).length?`<div class="sec"><h4>Kulcsjátékosok</h4><div class="pl">${['h','a'].map(sd=>{const ps=m.players.filter(x=>x.team===sd);if(!ps.length)return '';return `<div class="plcol"><div class="plt">${esc(sd==='h'?m.home.name:m.away.name)}</div>${ps.map(x=>`<div class="pr"><span class="st ${stCls(x.status)}">${esc(x.status)}</span><div><b>${esc(x.name)}</b><small>${esc(x.note||'')}</small></div></div>`).join('')}</div>`}).join('')}</div></div>`:''}
    ${statBlock(m.id)}
